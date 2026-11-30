@@ -220,7 +220,7 @@ def to_svg(qr, border: int = 0) -> str:
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 {box_size} {box_size}" stroke="none">
         <rect width="100%" height="100%" fill="#FFFFFF"/>
-        <path d="{to_svg_path(qr)}" fill="#000000"/>
+        <path d="{to_svg_path(qr, border)}" fill="#000000"/>
 </svg>
 """
 
@@ -228,7 +228,7 @@ def to_svg(qr, border: int = 0) -> str:
 def to_svg_path(qr, border: int = 0, x0=0, y0=0, s=1):
     if border < 0:
         raise ValueError("Border must be non-negative")
-    to_paths = lambda x, y, module: f"M{x0+x*s+border},{y0+y*s+border}h{s}v{s}h-{s}z" if module else ''
+    to_paths = lambda x, y, module: f"M{x0+(x+border)*s},{y0+(y+border)*s}h{s}v{s}h-{s}z" if module else ''
     transformed = transform(qr, to_paths, border)
     parts = [elm for line in transformed for elm in line if elm]
     return ' '.join(parts)
