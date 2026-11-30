@@ -14,5 +14,8 @@ dependencies = [
     "Pillow",
 ]
 
+[project.optional-dependencies]
+test = ["pytest"]
+
 [project.urls]
 Repository = "https://github.com/franga2000/upnqr"
