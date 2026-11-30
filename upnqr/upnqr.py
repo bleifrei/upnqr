@@ -1,6 +1,6 @@
 import datetime
-import math
 import re
+from decimal import Decimal, ROUND_HALF_UP
 
 import PIL.Image
 from pydantic import validator
@@ -60,7 +60,7 @@ class Data:
     """Data in the UPN form."""
     placnik : Placnik
     prejemnik : Prejemnik
-    znesek : float
+    znesek : Decimal
     koda_namena : str
     namen_placila : str
     rok_placila : datetime.date
@@ -72,9 +72,18 @@ class Data:
 
     @validator('znesek')
     def _validator_znesek(cls, value):
-        if value < 0 or value >= 1e9:
+        if value < 0 or value >= Decimal('1e9'):
             raise ValueError('invalid amount')
         return value
+
+def amount_in_cents(amount):
+    """Formats an amount in EUR as a string of whole cents.
+
+    Uses Decimal arithmetic: with floats, e.g. ``19.99 * 100`` is
+    ``1998.9999999999998`` and would encode as 1998 cents.
+    """
+    cents = (Decimal(amount) * 100).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+    return str(int(cents))
 
 def control_sum(inputStrings):
     """Calculates the control sum for the given UPN string."""
@@ -91,7 +100,7 @@ def upn_string(data):
         data.placnik.ime,
         data.placnik.ulica,
         data.placnik.kraj,
-        f'{math.floor(data.znesek * 100)}'.zfill(11),
+        amount_in_cents(data.znesek).zfill(11),
         '', # datum plačila
         '', # nujno
         data.koda_namena,
