@@ -4,30 +4,30 @@ import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 
 import PIL.Image
-from pydantic import validator
+from pydantic import field_validator
 from pydantic.dataclasses import dataclass
 from qrcodegen import QrSegment, QrCode
 
 ENCODING = "ISO-8859-2"
-PATTERN_KODA_NAMENA = re.compile("^[A-Z]{4}$")
-PATTERN_IBAN = re.compile("^[A-Z]{2}\d{2}(\d{4}){3}\d{3}$") # Not really IBAN, but good enough
-PATTERN_REFERENCA = re.compile("^[A-Z]{2}[0-9]{2}[A-Z0-9-]{0,22}$")
+PATTERN_KODA_NAMENA = re.compile(r"^[A-Z]{4}$")
+PATTERN_IBAN = re.compile(r"^[A-Z]{2}\d{2}(\d{4}){3}\d{3}$") # Not really IBAN, but good enough
+PATTERN_REFERENCA = re.compile(r"^[A-Z]{2}[0-9]{2}[A-Z0-9-]{0,22}$")
 
 def _constrain_length(field, maxLength):
     """Validator: ensures that the string does not exceed the given length."""
-    def validatorFn(value):
+    def validatorFn(cls, value):
         if len(value) > maxLength:
             raise ValueError('field too long')
         return value
-    return validator(field, allow_reuse=True)(validatorFn)
+    return field_validator(field)(classmethod(validatorFn))
 
 def _constrain_pattern(field, regex):
     """Validator: ensures that the string matches the given regular expression."""
-    def validatorFn(value):
+    def validatorFn(cls, value):
         if not regex.match(value):
             raise ValueError('incorrectly formatted field')
         return value
-    return validator(field, allow_reuse=True)(validatorFn)
+    return field_validator(field)(classmethod(validatorFn))
 
 def _constrain_encodable(*fields):
     """Validator: rejects values that would corrupt the UPN string.
@@ -35,7 +35,7 @@ def _constrain_encodable(*fields):
     A line break would shift every following field, and a character outside
     ISO-8859-2 cannot be encoded at all. Use clean_text() on free text first.
     """
-    def validatorFn(value):
+    def validatorFn(cls, value):
         if '\n' in value or '\r' in value:
             raise ValueError('field contains a line break')
         try:
@@ -43,7 +43,7 @@ def _constrain_encodable(*fields):
         except UnicodeEncodeError as e:
             raise ValueError(f'field contains characters outside {ENCODING}') from e
         return value
-    return validator(*fields, allow_reuse=True)(validatorFn)
+    return field_validator(*fields)(classmethod(validatorFn))
 
 # Common typographic characters that ISO-8859-2 lacks.
 _REPLACEMENTS = str.maketrans({
@@ -121,7 +121,8 @@ class Data:
     _validator_namen_placila_encodable = _constrain_encodable('namen_placila')
     _validator_referenca = _constrain_pattern('referenca', PATTERN_REFERENCA)
 
-    @validator('znesek')
+    @field_validator('znesek')
+    @classmethod
     def _validator_znesek(cls, value):
         if value < 0 or value >= Decimal('1e9'):
             raise ValueError('invalid amount')
