@@ -1,5 +1,6 @@
 import datetime
 import re
+import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 
 import PIL.Image
@@ -28,6 +29,54 @@ def _constrain_pattern(field, regex):
         return value
     return validator(field, allow_reuse=True)(validatorFn)
 
+def _constrain_encodable(*fields):
+    """Validator: rejects values that would corrupt the UPN string.
+
+    A line break would shift every following field, and a character outside
+    ISO-8859-2 cannot be encoded at all. Use clean_text() on free text first.
+    """
+    def validatorFn(value):
+        if '\n' in value or '\r' in value:
+            raise ValueError('field contains a line break')
+        try:
+            value.encode(ENCODING)
+        except UnicodeEncodeError as e:
+            raise ValueError(f'field contains characters outside {ENCODING}') from e
+        return value
+    return validator(*fields, allow_reuse=True)(validatorFn)
+
+# Common typographic characters that ISO-8859-2 lacks.
+_REPLACEMENTS = str.maketrans({
+    '\u2018': "'", '\u2019': "'", '\u201a': "'", '\u2032': "'",
+    '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u2033': '"',
+    '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2013': '-', '\u2014': '-', '\u2212': '-',
+    '\u2026': '...',
+})
+
+def _encodable_char(char):
+    try:
+        char.encode(ENCODING)
+        return char
+    except UnicodeEncodeError:
+        pass
+    # Drop accents the charset lacks (e.g. "è" -> "e"), keeping the base letter.
+    base = ''.join(c for c in unicodedata.normalize('NFKD', char) if not unicodedata.combining(c))
+    try:
+        base.encode(ENCODING)
+        return base or '?'
+    except UnicodeEncodeError:
+        return '?'
+
+def clean_text(value, max_length):
+    """Makes free text (names, addresses, purpose) safe for a UPN field.
+
+    Collapses line breaks and other whitespace to single spaces, replaces
+    characters outside ISO-8859-2 with the closest encodable ones, and cuts
+    the result to max_length.
+    """
+    text = ' '.join(str(value or '').split()).translate(_REPLACEMENTS)
+    return ''.join(_encodable_char(char) for char in text)[:max_length].strip()
+
 # NOTE: This whole UPN QR thing is somewhat specific to Slovenia, and to keep a clear
 # relation to the UPN QR specification, the field names in the data classes below are
 # in Slovene.
@@ -42,6 +91,7 @@ class Oseba:
     _validator_ime = _constrain_length('ime', 33)
     _validator_ulica = _constrain_length('ulica', 33)
     _validator_kraj = _constrain_length('kraj', 33)
+    _validator_encodable = _constrain_encodable('ime', 'ulica', 'kraj')
 
 @dataclass
 class Placnik(Oseba):
@@ -68,6 +118,7 @@ class Data:
 
     _validator_koda_namena = _constrain_pattern('koda_namena', PATTERN_KODA_NAMENA)
     _validator_namen_placila = _constrain_length('namen_placila', 42)
+    _validator_namen_placila_encodable = _constrain_encodable('namen_placila')
     _validator_referenca = _constrain_pattern('referenca', PATTERN_REFERENCA)
 
     @validator('znesek')
@@ -118,7 +169,7 @@ def upn_string(data):
 
 def make_from_string(string, mask=-1):
     """Creates a QR object from the string formatted by upn_string()."""
-    segments = [QrSegment.make_eci(4), QrSegment.make_bytes(string.encode(ENCODING, errors='ignore'))]
+    segments = [QrSegment.make_eci(4), QrSegment.make_bytes(string.encode(ENCODING))]
     return QrCode.encode_segments(
         segments,
         ecl=QrCode.Ecc.MEDIUM,
