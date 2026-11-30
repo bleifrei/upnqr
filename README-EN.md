@@ -12,6 +12,18 @@ Python library for generating payment QR codes according to the Slovenian "UPN Q
  - [SI payment reference rules (Slovene, pdf)](https://www.zbs-giz.si/wp-content/uploads/2023/12/Pravila-za-oblikovanje-in-uporabo-standardiziranih-referenc-pri-opravljanju-placilnih-storitev-verzija-1.4.pdf)
  - [Bank Association of Slovenia - Standards (Slovene, web)](https://www.zbs-giz.si/standardi-in-prirocniki/)
 
+## Installation
+
+```sh
+pip install upnqr
+```
+
+Latest version from GitHub:
+
+```sh
+pip install "upnqr @ git+https://github.com/franga2000/upnqr.git"
+```
+
 ## Usage
 
 Data preparation:

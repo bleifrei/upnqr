@@ -14,7 +14,13 @@ Python knjižnica za generiranje QR kod za Univerzalni Plačilni Nalog (UPN).
 ## Namestitev
 
 ```sh
-pip install git+https://github.com/franga2000/upnqr.git#egg=upnqr
+pip install upnqr
+```
+
+Najnovejša različica z GitHuba:
+
+```sh
+pip install "upnqr @ git+https://github.com/franga2000/upnqr.git"
 ```
 
 ## Uporaba
